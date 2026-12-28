@@ -57,7 +57,12 @@ create policy "Super admins can delete admin profiles"
 -- ============================================================================
 create policy "Public can read public site settings"
   on public.site_settings for select
-  to anon, authenticated
+  to anon
+  using (is_public = true);
+
+create policy "Authenticated users can read public or admin site settings"
+  on public.site_settings for select
+  to authenticated
   using (is_public = true or private.is_active_admin());
 
 create policy "Super admins and admins can insert site settings"
@@ -81,7 +86,12 @@ create policy "Super admins can delete site settings"
 -- ============================================================================
 create policy "Public can read published events"
   on public.events for select
-  to anon, authenticated
+  to anon
+  using (is_published = true);
+
+create policy "Authenticated users can read published or admin events"
+  on public.events for select
+  to authenticated
   using (is_published = true or private.is_active_admin());
 
 create policy "Authorized admins can insert events"
@@ -124,7 +134,12 @@ create policy "Admins can delete event registrations"
 -- ============================================================================
 create policy "Public can read active team members"
   on public.team_members for select
-  to anon, authenticated
+  to anon
+  using (is_active = true);
+
+create policy "Authenticated users can read active or admin team members"
+  on public.team_members for select
+  to authenticated
   using (is_active = true or private.is_active_admin());
 
 create policy "Authorized admins can insert team members"
@@ -148,7 +163,12 @@ create policy "Admins can delete team members"
 -- ============================================================================
 create policy "Public can read published announcements"
   on public.announcements for select
-  to anon, authenticated
+  to anon
+  using (is_published = true and (expires_at is null or expires_at > now()));
+
+create policy "Authenticated users can read published or admin announcements"
+  on public.announcements for select
+  to authenticated
   using (
     (is_published = true and (expires_at is null or expires_at > now()))
     or private.is_active_admin()
@@ -175,7 +195,12 @@ create policy "Admins can delete announcements"
 -- ============================================================================
 create policy "Public can read published gallery albums"
   on public.gallery_albums for select
-  to anon, authenticated
+  to anon
+  using (is_published = true);
+
+create policy "Authenticated users can read published or admin gallery albums"
+  on public.gallery_albums for select
+  to authenticated
   using (is_published = true or private.is_active_admin());
 
 create policy "Authorized admins can insert gallery albums"
@@ -199,7 +224,18 @@ create policy "Admins can delete gallery albums"
 -- ============================================================================
 create policy "Public can read published gallery images"
   on public.gallery_images for select
-  to anon, authenticated
+  to anon
+  using (
+    is_published = true
+    and exists (
+      select 1 from public.gallery_albums a
+      where a.id = album_id and a.is_published = true
+    )
+  );
+
+create policy "Authenticated users can read published or admin gallery images"
+  on public.gallery_images for select
+  to authenticated
   using (
     (
       is_published = true
@@ -232,7 +268,12 @@ create policy "Admins can delete gallery images"
 -- ============================================================================
 create policy "Public can read published achievements"
   on public.achievements for select
-  to anon, authenticated
+  to anon
+  using (is_published = true);
+
+create policy "Authenticated users can read published or admin achievements"
+  on public.achievements for select
+  to authenticated
   using (is_published = true or private.is_active_admin());
 
 create policy "Authorized admins can insert achievements"

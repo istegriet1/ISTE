@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import {
   ADMIN_ROLES,
@@ -174,4 +176,88 @@ test('datetime local conversion handles valid and empty inputs', () => {
   const local = toDatetimeLocalValue(iso);
   assert.match(local, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   assert.ok(fromDatetimeLocalValue(local));
+});
+
+// ---------------------------------------------------------------------------
+// 5. SQL Migration RLS & Security Static Checks
+// ---------------------------------------------------------------------------
+test('No TO anon policy references the private schema or helper functions', () => {
+  const migrationsDir = path.resolve('supabase/migrations');
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+
+  const createPolicyRegex = /create\s+policy\s+"([^"]+)"\s+on\s+([\w.]+)\s+for\s+(\w+)\s+to\s+([^;]+?)(?=\busing\b|\bwith\s+check\b)([\s\S]*?);/gi;
+
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+    let match;
+    while ((match = createPolicyRegex.exec(sql)) !== null) {
+      const [, policyName, tableName, cmd, rolesRaw, body] = match;
+      const roles = rolesRaw.toLowerCase();
+      if (/\banon\b/.test(roles)) {
+        assert.equal(
+          /\bprivate\./i.test(body),
+          false,
+          `${file}: policy "${policyName}" (${cmd} on ${tableName}) grants TO anon but references private.*`
+        );
+      }
+    }
+  }
+});
+
+test('All 7 public content tables have separate anon and authenticated SELECT policies', () => {
+  const rlsSql = fs.readFileSync(
+    path.resolve('supabase/migrations/20261225000002_rls_and_storage.sql'),
+    'utf8'
+  );
+  const hardeningSql = fs.readFileSync(
+    path.resolve('supabase/migrations/20261225000004_security_audit_hardening.sql'),
+    'utf8'
+  );
+
+  const tables = [
+    'public.site_settings',
+    'public.events',
+    'public.team_members',
+    'public.announcements',
+    'public.gallery_albums',
+    'public.gallery_images',
+    'public.achievements',
+  ];
+
+  for (const table of tables) {
+    const escaped = table.replace('.', '\\.');
+    const anonPattern = new RegExp(`on\\s+${escaped}\\s+for\\s+select\\s+to\\s+anon\\b`, 'i');
+    const authPattern = new RegExp(`on\\s+${escaped}\\s+for\\s+select\\s+to\\s+authenticated\\b`, 'i');
+
+    assert.match(rlsSql, anonPattern, `000002 missing TO anon SELECT policy on ${table}`);
+    assert.match(rlsSql, authPattern, `000002 missing TO authenticated SELECT policy on ${table}`);
+  }
+
+  // Hardening migration must keep announcements split into anon and authenticated
+  assert.match(hardeningSql, /on\s+public\.announcements\s+for\s+select\s+to\s+anon\b/i);
+  assert.match(hardeningSql, /on\s+public\.announcements\s+for\s+select\s+to\s+authenticated\b/i);
+  assert.doesNotMatch(
+    hardeningSql,
+    /on\s+public\.announcements\s+for\s+select\s+to\s+anon\s*,\s*authenticated/i
+  );
+});
+
+test('Migrations do not contain destructive DROP TABLE, TRUNCATE, or DELETE FROM statements', () => {
+  const migrationsDir = path.resolve('supabase/migrations');
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+    // Strip SQL line comments and double-quoted policy/identifier names before checking
+    const stripped = sql.replace(/--.*$/gm, '').replace(/"[^"]*"/g, '');
+    assert.doesNotMatch(stripped, /\bdrop\s+table\b/i, `${file} contains DROP TABLE`);
+    assert.doesNotMatch(stripped, /\btruncate\b/i, `${file} contains TRUNCATE`);
+    assert.doesNotMatch(stripped, /\bdelete\s+from\b/i, `${file} contains DELETE FROM`);
+  }
 });

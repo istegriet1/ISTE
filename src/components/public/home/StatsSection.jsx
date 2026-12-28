@@ -37,9 +37,6 @@ export default function StatsSection({ stats = [] }) {
           );
         })}
       </div>
-      <p className="mt-3 text-center text-[11px] text-public-muted/70">
-        * Preview placeholder figures — designed to load live totals from Supabase.
-      </p>
     </section>
   );
 }

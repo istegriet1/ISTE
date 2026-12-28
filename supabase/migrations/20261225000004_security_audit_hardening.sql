@@ -11,10 +11,22 @@
 -- ============================================================================
 
 -- 1. Scheduled announcements must not be publicly readable before published_at
+--    Keep anon and authenticated SELECT policies separate so anon never evaluates private.is_active_admin()
 drop policy if exists "Public can read published announcements" on public.announcements;
+drop policy if exists "Authenticated users can read published or admin announcements" on public.announcements;
+
 create policy "Public can read published announcements"
   on public.announcements for select
-  to anon, authenticated
+  to anon
+  using (
+    is_published = true
+    and (published_at is null or published_at <= now())
+    and (expires_at is null or expires_at > now())
+  );
+
+create policy "Authenticated users can read published or admin announcements"
+  on public.announcements for select
+  to authenticated
   using (
     (
       is_published = true

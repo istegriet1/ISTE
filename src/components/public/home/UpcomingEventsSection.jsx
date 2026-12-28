@@ -54,7 +54,7 @@ export default function UpcomingEventsSection({ events = [] }) {
                 ) : (
                   <div className="flex flex-col items-center gap-2 text-public-muted/70">
                     <ImageIcon className="h-8 w-8 text-public-accent/70" aria-hidden="true" />
-                    <span className="text-xs font-medium">Event Poster (Placeholder)</span>
+                    <span className="text-xs font-medium">Event Poster</span>
                   </div>
                 )}
                 <div className="absolute left-3 top-3">
