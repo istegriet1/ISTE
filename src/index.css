@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  /* Typography */
+  --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* Public Website — Futuristic Dark Navy Design Tokens */
+  --color-public-bg: #07152f;
+  --color-public-surface: #10264b;
+  --color-public-surface-hover: #143060;
+  --color-public-primary: #168bff;
+  --color-public-primary-hover: #0e76e6;
+  --color-public-accent: #00d4ff;
+  --color-public-text: #ffffff;
+  --color-public-muted: #b8c7e0;
+  --color-public-border: rgba(184, 199, 224, 0.14);
+
+  /* Admin Dashboard — Minimal Light CMS Design Tokens */
+  --color-admin-bg: #f4f7fb;
+  --color-admin-surface: #ffffff;
+  --color-admin-surface-muted: #f8fafc;
+  --color-admin-sidebar: #07152f;
+  --color-admin-sidebar-hover: #10264b;
+  --color-admin-primary: #168bff;
+  --color-admin-primary-hover: #0e76e6;
+  --color-admin-border: #e2e8f0;
+  --color-admin-text: #0f172a;
+  --color-admin-muted: #64748b;
+
+  /* Subtle semantic glow */
+  --shadow-glow-sm: 0 0 18px rgba(0, 212, 255, 0.16);
+  --shadow-glow-blue: 0 8px 30px rgba(22, 139, 255, 0.24);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Public futuristic dark navy background with subtle blue gradients & grid */
+.public-grid-bg {
+  background-color: var(--color-public-bg);
+  background-image:
+    radial-gradient(circle at 15% 18%, rgba(22, 139, 255, 0.16), transparent 38%),
+    radial-gradient(circle at 85% 12%, rgba(0, 212, 255, 0.12), transparent 34%),
+    linear-gradient(rgba(22, 139, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(22, 139, 255, 0.045) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+}
+
+.glow-accent-hover {
+  transition: box-shadow 220ms ease, border-color 220ms ease, transform 220ms ease;
+}
+
+.glow-accent-hover:hover {
+  box-shadow: var(--shadow-glow-sm);
+  border-color: rgba(0, 212, 255, 0.4);
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 5s ease-in-out infinite;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-in 180ms ease-out;
+}
