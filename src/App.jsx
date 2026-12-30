@@ -11,6 +11,7 @@ import EventDetailsPage from './pages/public/EventDetailsPage.jsx';
 import TeamPage from './pages/public/TeamPage.jsx';
 import GalleryPage from './pages/public/GalleryPage.jsx';
 import AchievementsPage from './pages/public/AchievementsPage.jsx';
+import AnnouncementsPage from './pages/public/AnnouncementsPage.jsx';
 import ContactPage from './pages/public/ContactPage.jsx';
 import MembershipPage from './pages/public/MembershipPage.jsx';
 import CertificatesPage from './pages/public/CertificatesPage.jsx';
@@ -45,15 +46,7 @@ export default function App() {
         <Route path="/team" element={<TeamPage />} />
         <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/achievements" element={<AchievementsPage />} />
-        <Route
-          path="/announcements"
-          element={
-            <PlaceholderPage
-              title="Announcements"
-              description="Official notices, deadlines, and updates published by chapter administrators will load here from Supabase."
-            />
-          }
-        />
+        <Route path="/announcements" element={<AnnouncementsPage />} />
         <Route path="/certificates" element={<CertificatesPage />} />
         <Route path="/membership" element={<MembershipPage />} />
         <Route path="/contact" element={<ContactPage />} />

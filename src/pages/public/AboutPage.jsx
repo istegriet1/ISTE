@@ -1,12 +1,83 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Target, Eye, CheckCircle2, Code2, Rocket, Cpu, Users } from 'lucide-react';
 import PageHero from '../../components/public/PageHero.jsx';
-import { Card } from '../../components/common/index.js';
+import { Card, EmptyState, ErrorBanner, Loader } from '../../components/common/index.js';
 import { ABOUT_PLACEHOLDER } from '../../data/publicPagesPlaceholders.js';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
+import { STORAGE_BUCKETS } from '../../lib/storagePaths.js';
+import { getPublicFileUrl } from '../../lib/cmsHelpers.js';
 
 const activityIcons = [Code2, Rocket, Cpu, Users];
 
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'FC';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function FacultyAvatar({ faculty }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const photoUrl = faculty.photo_path
+    ? getPublicFileUrl(STORAGE_BUCKETS.TEAM_PROFILES, faculty.photo_path)
+    : '';
+
+  if (photoUrl && !imgFailed) {
+    return (
+      <img
+        src={photoUrl}
+        alt={faculty.full_name}
+        onError={() => setImgFailed(true)}
+        className="h-14 w-14 shrink-0 rounded-full border border-public-accent/40 object-cover"
+        loading="lazy"
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-public-accent/40 bg-gradient-to-br from-public-primary/30 to-public-accent/20 font-display text-base font-bold text-white">
+      {getInitials(faculty.full_name)}
+    </div>
+  );
+}
+
 export default function AboutPage() {
   const data = ABOUT_PLACEHOLDER;
+  const [facultyList, setFacultyList] = useState([]);
+  const [facultyLoading, setFacultyLoading] = useState(isSupabaseConfigured);
+  const [facultyError, setFacultyError] = useState('');
+
+  const loadFaculty = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      setFacultyLoading(false);
+      setFacultyError('Supabase is not configured. Faculty coordinators cannot be loaded right now.');
+      return;
+    }
+
+    setFacultyLoading(true);
+    setFacultyError('');
+
+    const { data: rows, error } = await supabase
+      .from('team_members')
+      .select('id, full_name, role_title, department, academic_year, photo_path, display_order')
+      .eq('is_active', true)
+      .eq('is_current', true)
+      .eq('role_group', 'faculty')
+      .order('display_order', { ascending: true })
+      .order('full_name', { ascending: true });
+
+    if (error) {
+      setFacultyError(error.message || 'Unable to load faculty coordinators right now.');
+      setFacultyList([]);
+    } else {
+      setFacultyList(rows || []);
+    }
+    setFacultyLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadFaculty();
+  }, [loadFaculty]);
 
   return (
     <div>
@@ -104,25 +175,44 @@ export default function AboutPage() {
           <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
             Faculty Coordinators
           </h2>
-          <p className="mt-2 text-sm text-public-muted">
-            Placeholder entries shown until approved faculty details are added via the Admin CMS.
-          </p>
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {data.facultyCoordinators.map((faculty) => (
-              <Card key={faculty.id} theme="dark" interactive className="flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-public-accent/40 bg-gradient-to-br from-public-primary/30 to-public-accent/20 font-display text-base font-bold text-white">
-                  {faculty.initials}
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-white">{faculty.name}</h3>
-                  <p className="text-sm font-medium text-public-accent">{faculty.role}</p>
-                  <p className="text-xs text-public-muted">
-                    {faculty.designation} &middot; {faculty.department}
-                  </p>
-                </div>
-              </Card>
-            ))}
-          </div>
+          {facultyLoading ? (
+            <div className="mt-6">
+              <Loader theme="dark" label="Loading faculty coordinators..." />
+            </div>
+          ) : facultyError ? (
+            <div className="mt-6">
+              <ErrorBanner
+                theme="dark"
+                title="Unable to load faculty coordinators"
+                message={facultyError}
+                onRetry={loadFaculty}
+              />
+            </div>
+          ) : facultyList.length === 0 ? (
+            <div className="mt-6">
+              <EmptyState
+                theme="dark"
+                icon={Users}
+                title="No faculty coordinators published yet"
+                description="Current faculty coordinators will appear here once added in the Admin CMS."
+              />
+            </div>
+          ) : (
+            <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {facultyList.map((faculty) => (
+                <Card key={faculty.id} theme="dark" interactive className="flex items-center gap-4">
+                  <FacultyAvatar faculty={faculty} />
+                  <div>
+                    <h3 className="text-base font-semibold text-white">{faculty.full_name}</h3>
+                    <p className="text-sm font-medium text-public-accent">{faculty.role_title}</p>
+                    <p className="text-xs text-public-muted">
+                      {[faculty.department, faculty.academic_year].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>

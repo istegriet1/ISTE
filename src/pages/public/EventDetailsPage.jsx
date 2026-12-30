@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   CalendarDays,
@@ -25,7 +25,6 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
 import { STORAGE_BUCKETS } from '../../lib/storagePaths.js';
 import { getPublicFileUrl } from '../../lib/cmsHelpers.js';
-import { EVENTS_CATALOG_PLACEHOLDER } from '../../data/publicPagesPlaceholders.js';
 
 const statusTone = {
   Open: 'success',
@@ -72,10 +71,9 @@ export default function EventDetailsPage() {
   const { eventId } = useParams();
   const { addToast } = useToast();
 
-  const [event, setEvent] = useState(
-    isSupabaseConfigured ? null : EVENTS_CATALOG_PLACEHOLDER.find((item) => item.id === eventId)
-  );
+  const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [loadError, setLoadError] = useState('');
 
   // Registration modal state
   const [regOpen, setRegOpen] = useState(false);
@@ -85,56 +83,101 @@ export default function EventDetailsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
 
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-    let active = true;
-    const load = async () => {
-      setLoading(true);
-      const { data } = await supabase
-        .from('events')
-        .select('*')
-        .eq('is_published', true)
-        .eq('slug', eventId)
-        .maybeSingle();
-
-      if (!active) return;
-      if (data) {
-        setEvent({
-          id: data.id,
-          slug: data.slug,
-          title: data.title,
-          category: cap(data.category),
-          shortDescription: data.short_description,
-          description: data.description,
-          venue: data.venue,
-          date: data.starts_at ? new Date(data.starts_at).toLocaleDateString() : 'Date TBD',
-          time: data.starts_at
-            ? new Date(data.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Time TBD',
-          deadlineIso: data.registration_deadline,
-          deadline: data.registration_deadline
-            ? new Date(data.registration_deadline).toLocaleString()
-            : 'TBD',
-          registrationStatus: cap(data.registration_status),
-          capacity: data.capacity,
-          registeredCount: data.registered_count || 0,
-          posterUrl: data.poster_path
-            ? getPublicFileUrl(STORAGE_BUCKETS.EVENT_POSTERS, data.poster_path)
-            : null,
-        });
-      } else {
-        setEvent(null);
-      }
+  const loadEvent = useCallback(async () => {
+    const cleanId = String(eventId || '').trim();
+    if (!cleanId || !/^[a-zA-Z0-9_-]+$/.test(cleanId)) {
+      setEvent(null);
+      setLoadError('');
       setLoading(false);
-    };
-    load();
-    return () => {
-      active = false;
-    };
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      setEvent(null);
+      setLoadError('Supabase is not configured. Event details cannot be loaded right now.');
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setLoadError('');
+
+    const { data, error } = await supabase
+      .from('events')
+      .select(
+        'id, slug, title, category, short_description, description, venue, starts_at, ends_at, registration_deadline, registration_status, capacity, registered_count, poster_path'
+      )
+      .eq('is_published', true)
+      .eq('slug', cleanId)
+      .maybeSingle();
+
+    if (error) {
+      setEvent(null);
+      setLoadError(error.message || 'Unable to load event details right now.');
+      setLoading(false);
+      return;
+    }
+
+    if (data) {
+      setEvent({
+        id: data.id,
+        slug: data.slug,
+        title: data.title,
+        category: cap(data.category),
+        shortDescription: data.short_description,
+        description: data.description,
+        venue: data.venue,
+        date: data.starts_at ? new Date(data.starts_at).toLocaleDateString() : 'Date TBD',
+        time: data.starts_at
+          ? new Date(data.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : 'Time TBD',
+        deadlineIso: data.registration_deadline,
+        deadline: data.registration_deadline
+          ? new Date(data.registration_deadline).toLocaleString()
+          : 'TBD',
+        registrationStatus: cap(data.registration_status),
+        capacity: data.capacity,
+        registeredCount: data.registered_count || 0,
+        posterUrl: data.poster_path
+          ? getPublicFileUrl(STORAGE_BUCKETS.EVENT_POSTERS, data.poster_path)
+          : null,
+      });
+    } else {
+      setEvent(null);
+    }
+    setLoading(false);
   }, [eventId]);
 
+  useEffect(() => {
+    loadEvent();
+  }, [loadEvent]);
+
   if (loading) {
-    return <Loader theme="dark" label="Loading event details..." />;
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+        <Loader theme="dark" label="Loading event details..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-16 sm:px-6 lg:px-8">
+        <ErrorBanner
+          theme="dark"
+          title="Unable to load event"
+          message={loadError}
+          onRetry={loadEvent}
+        />
+        <Link
+          to="/events"
+          className="inline-flex items-center gap-2 rounded-lg border border-public-border px-4 py-2 text-sm font-medium text-white hover:border-public-accent/50"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Events
+        </Link>
+      </div>
+    );
   }
 
   if (!event) {
