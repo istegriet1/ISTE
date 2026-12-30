@@ -15,6 +15,7 @@ import AnnouncementsPage from './pages/public/AnnouncementsPage.jsx';
 import ContactPage from './pages/public/ContactPage.jsx';
 import MembershipPage from './pages/public/MembershipPage.jsx';
 import CertificatesPage from './pages/public/CertificatesPage.jsx';
+import PrivacyPolicyPage from './pages/public/PrivacyPolicyPage.jsx';
 import PlaceholderPage from './pages/public/PlaceholderPage.jsx';
 
 import AdminLoginPage from './pages/admin/AdminLoginPage.jsx';
@@ -50,15 +51,7 @@ export default function App() {
         <Route path="/certificates" element={<CertificatesPage />} />
         <Route path="/membership" element={<MembershipPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route
-          path="/privacy-policy"
-          element={
-            <PlaceholderPage
-              title="Privacy Policy"
-              description="How ISTE GRIET Chapter collects, stores, and protects registration, membership, and contact information."
-            />
-          }
-        />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
         <Route
           path="*"
           element={

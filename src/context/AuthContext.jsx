@@ -25,7 +25,7 @@ export function AuthProvider({ children }) {
     async (authUser) => {
       if (!supabase || !authUser) {
         setAdminProfile(null);
-        return null;
+        return { profile: null, error: null, reason: 'no_user' };
       }
 
       const { data, error } = await supabase
@@ -34,23 +34,34 @@ export function AuthProvider({ children }) {
         .eq('id', authUser.id)
         .maybeSingle();
 
-      if (error || !data) {
-        setAuthError('This account is not authorized as an ISTE GRIET administrator.');
+      if (error) {
+        const message =
+          'Unable to verify administrator profile due to a server or permission error. Please try again.';
+        setAuthError(message);
         await supabase.auth.signOut();
         clearAuthState();
-        return null;
+        return { profile: null, error, reason: 'query_error', message };
+      }
+
+      if (!data) {
+        const message = 'This account is not authorized as an ISTE GRIET administrator.';
+        setAuthError(message);
+        await supabase.auth.signOut();
+        clearAuthState();
+        return { profile: null, error: null, reason: 'not_found', message };
       }
 
       if (!data.is_active) {
-        setAuthError('Your administrator account has been deactivated. Contact a Super Admin.');
+        const message = 'Your administrator account has been deactivated. Contact a Super Admin.';
+        setAuthError(message);
         await supabase.auth.signOut();
         clearAuthState();
-        return null;
+        return { profile: null, error: null, reason: 'inactive', message };
       }
 
       setAuthError('');
       setAdminProfile(data);
-      return data;
+      return { profile: data, error: null, reason: null };
     },
     [clearAuthState]
   );
@@ -129,9 +140,11 @@ export function AuthProvider({ children }) {
         throw error;
       }
 
-      const profile = await loadAdminProfile(data.user);
-      if (!profile) {
-        throw new Error('Access denied. This account is not an active administrator.');
+      const result = await loadAdminProfile(data.user);
+      if (!result?.profile) {
+        throw new Error(
+          result?.message || 'Access denied. This account is not an active administrator.'
+        );
       }
 
       // Record last login safely via RPC (non-fatal if RPC isn't migrated yet)
@@ -143,7 +156,7 @@ export function AuthProvider({ children }) {
 
       setSession(data.session);
       setUser(data.user);
-      return profile;
+      return result.profile;
     },
     [loadAdminProfile]
   );
@@ -178,7 +191,8 @@ export function AuthProvider({ children }) {
 
   const refreshProfile = useCallback(async () => {
     if (user) {
-      return loadAdminProfile(user);
+      const result = await loadAdminProfile(user);
+      return result?.profile || null;
     }
     return null;
   }, [loadAdminProfile, user]);
