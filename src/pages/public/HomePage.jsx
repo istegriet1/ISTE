@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import HeroSection from '../../components/public/home/HeroSection.jsx';
 import StatsSection from '../../components/public/home/StatsSection.jsx';
 import UpcomingEventsSection from '../../components/public/home/UpcomingEventsSection.jsx';
@@ -8,6 +8,7 @@ import AnnouncementsSection from '../../components/public/home/AnnouncementsSect
 import TeamPreviewSection from '../../components/public/home/TeamPreviewSection.jsx';
 import MembershipCTASection from '../../components/public/home/MembershipCTASection.jsx';
 import { ErrorBanner, Loader } from '../../components/common/index.js';
+import { useSiteSettings } from '../../hooks/useSiteSettings.js';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
 import { STORAGE_BUCKETS } from '../../lib/storagePaths.js';
 import { getPublicFileUrl } from '../../lib/cmsHelpers.js';
@@ -61,11 +62,16 @@ function formatDate(iso) {
 }
 
 export default function HomePage() {
+  const {
+    chapterInfo,
+    homepageStats,
+    loading: settingsLoading,
+    error: settingsError,
+    reload: reloadSettings,
+  } = useSiteSettings();
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState('');
-  const [stats, setStats] = useState([]);
   const [events, setEvents] = useState([]);
-  const [about, setAbout] = useState(DEFAULT_ABOUT);
   const [achievements, setAchievements] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [team, setTeam] = useState([]);
@@ -83,16 +89,11 @@ export default function HomePage() {
     const nowIso = new Date().toISOString();
 
     const [
-      settingsRes,
       eventsRes,
       achievementsRes,
       announcementsRes,
       teamRes,
     ] = await Promise.all([
-      supabase
-        .from('site_settings')
-        .select('key, value')
-        .eq('is_public', true),
       supabase
         .from('events')
         .select(
@@ -134,7 +135,6 @@ export default function HomePage() {
     ]);
 
     const firstError =
-      settingsRes.error ||
       eventsRes.error ||
       achievementsRes.error ||
       announcementsRes.error ||
@@ -144,18 +144,6 @@ export default function HomePage() {
       setError(firstError.message || 'Unable to load chapter content right now.');
       setLoading(false);
       return;
-    }
-
-    const settingsMap = new Map();
-    for (const row of settingsRes.data || []) {
-      settingsMap.set(row.key, row.value || {});
-    }
-
-    const chapterInfo = settingsMap.get('chapter_info');
-    if (chapterInfo?.description) {
-      setAbout({ ...DEFAULT_ABOUT, introduction: chapterInfo.description });
-    } else {
-      setAbout(DEFAULT_ABOUT);
     }
 
     const mappedEvents = (eventsRes.data || []).map((row) => ({
@@ -202,23 +190,6 @@ export default function HomePage() {
     }));
     setTeam(mappedTeam);
 
-    const configuredStats = settingsMap.get('homepage_stats');
-    if (configuredStats && Object.keys(configuredStats).length > 0) {
-      setStats([
-        { id: 'students', icon: 'users', label: 'Students Reached', value: String(configuredStats.students_reached ?? '0') },
-        { id: 'events', icon: 'calendar', label: 'Events Conducted', value: String(configuredStats.events_conducted ?? mappedEvents.length) },
-        { id: 'awards', icon: 'trophy', label: 'Awards Won', value: String(configuredStats.awards_won ?? mappedAchievements.length) },
-        { id: 'activities', icon: 'sparkles', label: 'Club Activities', value: String(configuredStats.club_activities ?? '0') },
-      ]);
-    } else {
-      setStats([
-        { id: 'team', icon: 'users', label: 'Active Team', value: String(mappedTeam.length) },
-        { id: 'events', icon: 'calendar', label: 'Upcoming Events', value: String(mappedEvents.length) },
-        { id: 'awards', icon: 'trophy', label: 'Achievements', value: String(mappedAchievements.length) },
-        { id: 'notices', icon: 'sparkles', label: 'Announcements', value: String(mappedAnnouncements.length) },
-      ]);
-    }
-
     setLoading(false);
   }, []);
 
@@ -226,16 +197,48 @@ export default function HomePage() {
     loadHomepage();
   }, [loadHomepage]);
 
+  const about = useMemo(
+    () =>
+      chapterInfo?.description
+        ? { ...DEFAULT_ABOUT, introduction: chapterInfo.description }
+        : DEFAULT_ABOUT,
+    [chapterInfo]
+  );
+
+  const stats = useMemo(() => {
+    if (homepageStats) {
+      return [
+        { id: 'students', icon: 'users', label: 'Students Reached', value: String(homepageStats.students_reached ?? '0') },
+        { id: 'events', icon: 'calendar', label: 'Events Conducted', value: String(homepageStats.events_conducted ?? events.length) },
+        { id: 'awards', icon: 'trophy', label: 'Awards Won', value: String(homepageStats.awards_won ?? achievements.length) },
+        { id: 'activities', icon: 'sparkles', label: 'Club Activities', value: String(homepageStats.club_activities ?? '0') },
+      ];
+    }
+    return [
+      { id: 'team', icon: 'users', label: 'Active Team', value: String(team.length) },
+      { id: 'events', icon: 'calendar', label: 'Upcoming Events', value: String(events.length) },
+      { id: 'awards', icon: 'trophy', label: 'Achievements', value: String(achievements.length) },
+      { id: 'notices', icon: 'sparkles', label: 'Announcements', value: String(announcements.length) },
+    ];
+  }, [homepageStats, team.length, events.length, achievements.length, announcements.length]);
+
+  const isLoading = loading || settingsLoading;
+  const combinedError = error || settingsError;
+  const handleRetry = () => {
+    reloadSettings();
+    loadHomepage();
+  };
+
   return (
     <>
       <HeroSection />
-      {loading ? (
+      {isLoading ? (
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <Loader theme="dark" label="Loading chapter updates..." />
         </div>
-      ) : error ? (
+      ) : combinedError ? (
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <ErrorBanner theme="dark" message={error} onRetry={loadHomepage} />
+          <ErrorBanner theme="dark" message={combinedError} onRetry={handleRetry} />
         </div>
       ) : (
         <>

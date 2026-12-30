@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Mail, MapPin, Globe, Share2, MessageSquare, CheckCircle2, Send } from 'lucide-react';
+import { Mail, MapPin, Globe, Share2, Github, Youtube, CheckCircle2, Send } from 'lucide-react';
 import PageHero from '../../components/public/PageHero.jsx';
 import { Button, Card, ErrorBanner, Input } from '../../components/common/index.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useSiteSettings } from '../../hooks/useSiteSettings.js';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
 
 const initialForm = {
@@ -15,7 +16,15 @@ const initialForm = {
 
 export default function ContactPage() {
   const { addToast } = useToast();
+  const { chapterInfo, socialLinks, error: settingsError, reload: reloadSettings } = useSiteSettings();
   const [form, setForm] = useState(initialForm);
+
+  const activeSocials = [
+    { key: 'instagram', label: 'Instagram', href: socialLinks.instagram, icon: Share2 },
+    { key: 'linkedin', label: 'LinkedIn', href: socialLinks.linkedin, icon: Globe },
+    { key: 'github', label: 'GitHub', href: socialLinks.github, icon: Github },
+    { key: 'youtube', label: 'YouTube', href: socialLinks.youtube, icon: Youtube },
+  ].filter((item) => Boolean(item.href));
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -209,52 +218,64 @@ export default function ContactPage() {
           <aside className="space-y-6 lg:col-span-5">
             <Card theme="dark">
               <h2 className="text-lg font-semibold text-white">Contact Information</h2>
+              {settingsError && (
+                <div className="mt-4">
+                  <ErrorBanner
+                    theme="dark"
+                    title="Unable to load chapter details"
+                    message={settingsError}
+                    onRetry={reloadSettings}
+                  />
+                </div>
+              )}
               <div className="mt-5 space-y-4 text-sm text-public-muted">
                 <div className="flex items-start gap-3">
                   <Mail className="mt-0.5 h-5 w-5 shrink-0 text-public-accent" aria-hidden="true" />
                   <div>
-                    <p className="font-medium text-white">Official Email (Placeholder)</p>
-                    <p>iste-contact@placeholder.edu</p>
+                    <p className="font-medium text-white">Official Email</p>
+                    {chapterInfo.email ? (
+                      <a href={`mailto:${chapterInfo.email}`} className="transition hover:text-public-accent">
+                        {chapterInfo.email}
+                      </a>
+                    ) : (
+                      <p>Not configured yet — use the contact form.</p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-public-accent" aria-hidden="true" />
                   <div>
                     <p className="font-medium text-white">Campus Address</p>
-                    <p>
-                      Gokaraju Rangaraju Institute of Engineering and Technology, Bachupally,
-                      Hyderabad, Telangana (Placeholder)
-                    </p>
+                    <p>{chapterInfo.address || 'GRIET Campus, Bachupally, Hyderabad, Telangana'}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-6 border-t border-public-border pt-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-public-accent">
-                  Social Channels (Placeholders)
-                </p>
-                <div className="mt-3 flex gap-2.5">
-                  {[
-                    { label: 'Instagram', icon: Share2 },
-                    { label: 'LinkedIn', icon: Globe },
-                    { label: 'Community', icon: MessageSquare },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <a
-                        key={item.label}
-                        href="#"
-                        onClick={(e) => e.preventDefault()}
-                        aria-label={`${item.label} (Placeholder)`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-public-border bg-public-bg/60 px-3 py-2 text-xs font-medium text-public-muted transition hover:border-public-accent/50 hover:text-white"
-                      >
-                        <Icon className="h-3.5 w-3.5 text-public-accent" aria-hidden="true" />
-                        {item.label}
-                      </a>
-                    );
-                  })}
+              {activeSocials.length > 0 && (
+                <div className="mt-6 border-t border-public-border pt-5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-public-accent">
+                    Social Channels
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2.5">
+                    {activeSocials.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <a
+                          key={item.key}
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={item.label}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-public-border bg-public-bg/60 px-3 py-2 text-xs font-medium text-public-muted transition hover:border-public-accent/50 hover:text-white"
+                        >
+                          <Icon className="h-3.5 w-3.5 text-public-accent" aria-hidden="true" />
+                          {item.label}
+                        </a>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
             </Card>
 
             <Card theme="dark">

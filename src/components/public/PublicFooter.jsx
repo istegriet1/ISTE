@@ -1,13 +1,17 @@
 import { Link } from 'react-router-dom';
-import { Cpu, Mail, MapPin, Globe, Share2, MessageSquare } from 'lucide-react';
-
-const socialLinks = [
-  { label: 'Instagram (Placeholder)', href: '#', icon: Share2 },
-  { label: 'LinkedIn (Placeholder)', href: '#', icon: Globe },
-  { label: 'Community (Placeholder)', href: '#', icon: MessageSquare },
-];
+import { Cpu, Mail, MapPin, Globe, Share2, Github, Youtube } from 'lucide-react';
+import { useSiteSettings } from '../../hooks/useSiteSettings.js';
 
 export default function PublicFooter() {
+  const { chapterInfo, socialLinks } = useSiteSettings();
+
+  const activeSocials = [
+    { key: 'instagram', label: 'Instagram', href: socialLinks.instagram, icon: Share2 },
+    { key: 'linkedin', label: 'LinkedIn', href: socialLinks.linkedin, icon: Globe },
+    { key: 'github', label: 'GitHub', href: socialLinks.github, icon: Github },
+    { key: 'youtube', label: 'YouTube', href: socialLinks.youtube, icon: Youtube },
+  ].filter((item) => Boolean(item.href));
+
   return (
     <footer className="border-t border-public-border bg-public-bg/95 text-public-muted">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
@@ -22,25 +26,28 @@ export default function PublicFooter() {
             </div>
           </div>
           <p className="mt-4 text-sm leading-relaxed">
-            Indian Society for Technical Education, Gokaraju Rangaraju Institute of Engineering and Technology Chapter. Learn. Innovate. Grow.
+            {chapterInfo.name}. {chapterInfo.tagline}
           </p>
-          <div className="mt-5 flex items-center gap-2.5">
-            {socialLinks.map((social) => {
-              const Icon = social.icon;
-              return (
-                <a
-                  key={social.label}
-                  href={social.href}
-                  aria-label={social.label}
-                  title={social.label}
-                  onClick={(e) => e.preventDefault()}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-public-border bg-public-surface/60 text-public-muted transition hover:border-public-accent/50 hover:text-public-accent"
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </a>
-              );
-            })}
-          </div>
+          {activeSocials.length > 0 && (
+            <div className="mt-5 flex items-center gap-2.5">
+              {activeSocials.map((social) => {
+                const Icon = social.icon;
+                return (
+                  <a
+                    key={social.key}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.label}
+                    title={social.label}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-public-border bg-public-surface/60 text-public-muted transition hover:border-public-accent/50 hover:text-public-accent"
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div>
@@ -68,18 +75,21 @@ export default function PublicFooter() {
         <div>
           <h3 className="font-display text-sm font-semibold text-white">Contact</h3>
           <ul className="mt-4 space-y-3 text-sm">
-            <li className="flex items-start gap-2.5">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-public-accent" aria-hidden="true" />
-              <span>GRIET Campus, Bachupally, Hyderabad, Telangana (Placeholder)</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <Mail className="mt-0.5 h-4 w-4 shrink-0 text-public-accent" aria-hidden="true" />
-              <span>iste-contact@placeholder.edu</span>
-            </li>
+            {chapterInfo.address && (
+              <li className="flex items-start gap-2.5">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-public-accent" aria-hidden="true" />
+                <span>{chapterInfo.address}</span>
+              </li>
+            )}
+            {chapterInfo.email && (
+              <li className="flex items-start gap-2.5">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-public-accent" aria-hidden="true" />
+                <a href={`mailto:${chapterInfo.email}`} className="transition hover:text-public-accent">
+                  {chapterInfo.email}
+                </a>
+              </li>
+            )}
           </ul>
-          <p className="mt-4 text-xs text-public-muted/70">
-            Social links and contact info will load from Website Settings once connected to Supabase.
-          </p>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, MapPin, ArrowRight, Image as ImageIcon } from 'lucide-react';
 import PageHero from '../../components/public/PageHero.jsx';
@@ -6,7 +6,6 @@ import { Badge, Card, EmptyState, ErrorBanner, Loader } from '../../components/c
 import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
 import { STORAGE_BUCKETS } from '../../lib/storagePaths.js';
 import { getPublicFileUrl } from '../../lib/cmsHelpers.js';
-import { EVENTS_CATALOG_PLACEHOLDER } from '../../data/publicPagesPlaceholders.js';
 
 const timelines = [
   { id: 'upcoming', label: 'Upcoming Events' },
@@ -14,7 +13,7 @@ const timelines = [
   { id: 'all', label: 'All Events' },
 ];
 
-const categories = ['All', 'Workshop', 'Seminar', 'Hackathon'];
+const categories = ['All', 'Workshop', 'Seminar', 'Hackathon', 'Other'];
 
 const statusTone = {
   Open: 'success',
@@ -44,36 +43,38 @@ function mapSupabaseEvent(row) {
 export default function EventsPage() {
   const [timeline, setTimeline] = useState('upcoming');
   const [category, setCategory] = useState('All');
-  const [events, setEvents] = useState(isSupabaseConfigured ? [] : EVENTS_CATALOG_PLACEHOLDER);
+  const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-
-    let active = true;
-    const load = async () => {
-      setLoading(true);
-      setError('');
-      const { data, error: fetchError } = await supabase
-        .from('events')
-        .select('id, slug, title, category, short_description, venue, starts_at, ends_at, registration_status, poster_path')
-        .eq('is_published', true)
-        .order('starts_at', { ascending: true, nullsFirst: false });
-
-      if (!active) return;
-      if (fetchError) {
-        setError(fetchError.message || 'Unable to load events.');
-      } else {
-        setEvents((data || []).map(mapSupabaseEvent));
-      }
+  const loadEvents = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      setEvents([]);
+      setError('Supabase is not configured. Events cannot be loaded right now.');
       setLoading(false);
-    };
-    load();
-    return () => {
-      active = false;
-    };
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    const { data, error: fetchError } = await supabase
+      .from('events')
+      .select('id, slug, title, category, short_description, venue, starts_at, ends_at, registration_status, poster_path')
+      .eq('is_published', true)
+      .order('starts_at', { ascending: true, nullsFirst: false });
+
+    if (fetchError) {
+      setError(fetchError.message || 'Unable to load events.');
+      setEvents([]);
+    } else {
+      setEvents((data || []).map(mapSupabaseEvent));
+    }
+    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    loadEvents();
+  }, [loadEvents]);
 
   const filteredEvents = useMemo(() => {
     return events.filter((event) => {
@@ -133,7 +134,7 @@ export default function EventsPage() {
 
         {error && (
           <div className="mt-8">
-            <ErrorBanner theme="dark" title="Unable to load events" message={error} />
+            <ErrorBanner theme="dark" title="Unable to load events" message={error} onRetry={loadEvents} />
           </div>
         )}
 
